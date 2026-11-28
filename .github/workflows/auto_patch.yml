@@ -505,8 +505,14 @@ jobs:
         env:
           HEXO_PAT: ${{ secrets.HEXO_PAT }}
         run: |
-          if (-not $env:HEXO_PAT) { Write-Host "HEXO_PAT 未配置，跳过即时通知（博客将靠定时任务兜底同步）"; exit 0 }
-          $api = "https://api.github.com/repos/xfxx2022/hexo/dispatches"
+          if (-not $env:HEXO_PAT) {
+                      Write-Host "::warning::HEXO_PAT 未配置 —— 本次不会即时通知博客，需等 update-win-iso 定时轮询（最长可能十几小时）"
+                      Write-Host "修复：本仓库 Settings - Secrets 添加 HEXO_PAT（fine-grained PAT，目标仓 heylumen/hexo，权限 Contents: Read and write）"
+                      exit 0
+                    }
+          # 2026-11-28 修复：账号已改名为 heylumen，旧名 API 会 404 —— 即使配了 HEXO_PAT
+          # 请求也会失败，表现为「构建完成但博客要等十几小时才同步」。
+          $api = "https://api.github.com/repos/heylumen/hexo/dispatches"
           $body = @{ event_type = "win_iso_updated" } | ConvertTo-Json -Compress
           try {
             Invoke-RestMethod -Method Post -Uri $api -Headers @{Authorization = "token $env:HEXO_PAT"; Accept = "application/vnd.github+json" } -Body $body -ContentType "application/json"
